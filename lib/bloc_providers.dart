@@ -12,6 +12,7 @@ import 'package:m18_residences_shared/m18_residences_shared.dart';
 final ApiClient _apiClient = ApiClient(tokens: const TokenStore('admin_id'));
 final AuthApi _authApi = AuthApi(_apiClient);
 final BillApi _billApi = BillApi(_apiClient);
+final BillingSettingsApi _billingSettingsApi = BillingSettingsApi(_apiClient);
 final PaymentApi _paymentApi = PaymentApi(_apiClient);
 final ReadingApi _readingApi = ReadingApi(_apiClient);
 final RoomApi _roomApi = RoomApi(_apiClient);
@@ -28,7 +29,8 @@ final List<BlocProvider> blocProviders = [
     create: (_) => ReadingBloc(readingApi: _readingApi, roomApi: _roomApi, tenantApi: _tenantApi),
   ),
   BlocProvider<BillingBloc>(
-    create: (_) => BillingBloc(readingApi: _readingApi, roomApi: _roomApi, tenantApi: _tenantApi, billApi: _billApi),
+    create: (_) =>
+        BillingBloc(readingApi: _readingApi, roomApi: _roomApi, tenantApi: _tenantApi, billApi: _billApi, settingsApi: _billingSettingsApi),
   ),
   BlocProvider<PaymentBloc>(create: (_) => PaymentBloc(_paymentApi)),
 ];

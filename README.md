@@ -18,6 +18,10 @@ Opening a page reloads its data; pages stay built, so filters are kept. Light an
 - **Verify** (`lib/features/verify/`): bills with a tenant's payment and no receipt; View payment, then **Attach
   receipt** (the same upload as the Update Bill form) marks the bill Paid. The rail shows how many are waiting.
 - **Search** (every page's app bar): tenants and rooms; picking one opens Billing with all of their bills.
+- **Electricity rate** (Billing's ⚡ button, `features/billing/widgets/default_rate_dialog.dart`): the default rate
+  (whole pesos per kWh) a new bill starts from, saved on the server (`/api/billing-settings`). Each bill saves the rate
+  its electric charges were computed with; editing a bill shows that rate (older bills without one: worked out from
+  their charges).
 
 **Logo and icons:** the roofline M (teal mark on dark slate, so the admin tab stands apart from the tenant app). `web/icons/logo.svg` and `logo-maskable.svg` are the masters; `web/favicon.svg` is a copy, and the PNGs (`favicon.png`, `icons/Icon-*.png`, `icons/apple-touch-icon.png`) are rendered from them at their sizes in Chrome. In the app, `BrandMark` from `m18_residences_shared` draws the same mark.
 

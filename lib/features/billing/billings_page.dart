@@ -9,6 +9,7 @@ import 'package:m18_residences_admin/features/billing/bloc/billing_event.dart';
 import 'package:m18_residences_admin/features/billing/bloc/billing_state.dart';
 import 'package:m18_residences_admin/features/billing/widgets/billing_details_dialog.dart';
 import 'package:m18_residences_admin/features/billing/widgets/billing_form_dialog.dart';
+import 'package:m18_residences_admin/features/billing/widgets/default_rate_dialog.dart';
 import 'package:m18_residences_admin/features/shell/admin_shell.dart';
 import 'package:m18_residences_admin/utils/admin_app_bar.dart';
 import 'package:m18_residences_admin/utils/confirmation_action.dart';
@@ -244,6 +245,7 @@ class BillingsPageState extends State<BillingsPage> {
         rooms: state.rooms,
         tenants: state.tenants,
         readings: state.readings,
+        defaultRate: state.defaultRate,
       ),
     );
     if (!mounted || result == null) return;
@@ -255,6 +257,13 @@ class BillingsPageState extends State<BillingsPage> {
           ? UpdateBill(bill.id, result.request, receipt: result.receipt, payment: result.payment, removePayment: result.removePayment)
           : AddBill(result.request, receipt: result.receipt, payment: result.payment),
     );
+  }
+
+  Future<void> _showDefaultRateDialog(BillingLoaded state) async {
+    final rate = await showAppModal<int>(context, builder: (_) => DefaultRateDialog(rate: state.defaultRate));
+    if (!mounted || rate == null) return;
+    // Reported by the shell.
+    billingBloc.add(SetDefaultRate(rate));
   }
 
   Future<void> _deleteBill(int id) async {
@@ -275,7 +284,21 @@ class BillingsPageState extends State<BillingsPage> {
       appBar: AdminAppBar(
         title: 'Billing',
         onRefresh: () => billingBloc.add(LoadBills()),
-        actions: [buildActiveToggleFilter(showActiveOnly: _showActiveOnly, onChanged: (value) => setState(() => _showActiveOnly = value))],
+        actions: [
+          // Enabled once the billing data (with the rate) has loaded.
+          BlocBuilder<BillingBloc, BillingState>(
+            buildWhen: (_, state) => _shows(state),
+            builder: (context, state) => Semantics(
+              identifier: 'billing-default-rate',
+              child: IconButton(
+                tooltip: state is BillingLoaded ? 'Default electricity rate: ₱${state.defaultRate} per kWh' : 'Default electricity rate',
+                icon: const Icon(Icons.bolt_outlined),
+                onPressed: state is BillingLoaded ? () => _showDefaultRateDialog(state) : null,
+              ),
+            ),
+          ),
+          buildActiveToggleFilter(showActiveOnly: _showActiveOnly, onChanged: (value) => setState(() => _showActiveOnly = value)),
+        ],
       ),
       body: BlocConsumer<BillingBloc, BillingState>(
         // A reload starts over from the recent bills: load again what the filters need.

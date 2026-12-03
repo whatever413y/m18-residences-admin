@@ -58,6 +58,16 @@ class UpdateBill extends BillingEvent {
   List<Object?> get props => [id, request, receipt, payment, removePayment];
 }
 
+/// Saves the electricity rate new bills start from.
+class SetDefaultRate extends BillingEvent {
+  final int rate;
+
+  const SetDefaultRate(this.rate);
+
+  @override
+  List<Object?> get props => [rate];
+}
+
 class DeleteBill extends BillingEvent {
   final int id;
   final Completer<void> onComplete;

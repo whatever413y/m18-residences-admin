@@ -181,6 +181,8 @@ class AdminShellState extends State<AdminShell> {
       AppToast.show(context, 'Bill updated', type: ToastType.success);
     } else if (state is DeleteSuccess) {
       AppToast.show(context, 'Bill deleted', type: ToastType.success);
+    } else if (state is DefaultRateSaved) {
+      AppToast.show(context, 'Default rate saved', type: ToastType.success);
     }
   }
 }

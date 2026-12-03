@@ -10,13 +10,16 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
   final RoomApi roomApi;
   final TenantApi tenantApi;
   final BillApi billApi;
+  final BillingSettingsApi settingsApi;
 
-  BillingBloc({required this.readingApi, required this.roomApi, required this.tenantApi, required this.billApi}) : super(BillingInitial()) {
+  BillingBloc({required this.readingApi, required this.roomApi, required this.tenantApi, required this.billApi, required this.settingsApi})
+    : super(BillingInitial()) {
     on<LoadBills>(_onLoadBills);
     on<EnsureBills>(_onEnsureBills);
     on<AddBill>(_onAddBill);
     on<UpdateBill>(_onUpdateBill);
     on<DeleteBill>(_onDeleteBill);
+    on<SetDefaultRate>(_onSetDefaultRate);
   }
 
   /// The last loaded data (action results replace the state for a moment).
@@ -29,7 +32,14 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
     try {
       final since = BillCoverage.sinceFor(DateTime.now());
       // Independent requests, sent together; the first failure is reported.
-      final data = await Future.wait<Object>([billApi.list(since: since), billApi.years(), roomApi.list(), tenantApi.list(), readingApi.list()]);
+      final data = await Future.wait<Object>([
+        billApi.list(since: since),
+        billApi.years(),
+        roomApi.list(),
+        tenantApi.list(),
+        readingApi.list(),
+        settingsApi.get(),
+      ]);
       _emitLoaded(
         emit,
         BillingLoaded(
@@ -39,6 +49,7 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
           data[4] as List<Reading>,
           years: data[1] as List<int>,
           coverage: BillCoverage(since: since),
+          defaultRate: (data[5] as BillingSettings).electricityRate,
         ),
       );
     } catch (e) {
@@ -129,6 +140,17 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
     }
     add(LoadBills());
     emit(UpdateSuccess());
+  }
+
+  Future<void> _onSetDefaultRate(SetDefaultRate event, Emitter<BillingState> emit) async {
+    try {
+      final saved = await settingsApi.update(BillingSettings(electricityRate: event.rate));
+      final loaded = _loaded;
+      emit(DefaultRateSaved());
+      if (loaded != null) _emitLoaded(emit, loaded.copyWith(defaultRate: saved.electricityRate));
+    } catch (e) {
+      emit(BillingActionFailed(describeError('Failed to save the default rate', e)));
+    }
   }
 
   Future<void> _onDeleteBill(DeleteBill event, Emitter<BillingState> emit) async {

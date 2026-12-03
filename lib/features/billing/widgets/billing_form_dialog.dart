@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:m18_residences_admin/features/billing/widgets/bill_file_row.dart';
+import 'package:m18_residences_admin/features/billing/widgets/default_rate_dialog.dart';
 import 'package:m18_residences_admin/utils/dirty_form.dart';
 import 'package:m18_residences_admin/utils/shared_widgets.dart';
 import 'package:m18_residences_shared/m18_residences_shared.dart';
@@ -33,6 +34,9 @@ class BillingFormDialog extends StatefulWidget {
   final int? selectedTenantId;
   final bool showActiveOnly;
 
+  /// The rate a new bill starts from (and an edited one shows when its own isn't known).
+  final int defaultRate;
+
   const BillingFormDialog({
     super.key,
     required this.bill,
@@ -42,6 +46,7 @@ class BillingFormDialog extends StatefulWidget {
     required this.showActiveOnly,
     required this.selectedRoomId,
     required this.selectedTenantId,
+    required this.defaultRate,
   });
 
   @override
@@ -52,7 +57,7 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
   final _formKey = GlobalKey<FormState>();
   final _roomChargesController = TextEditingController();
   final _electricChargesController = TextEditingController();
-  final _electricityRateController = TextEditingController(text: '17');
+  final _electricityRateController = TextEditingController();
 
   List<AdditionalChargeInput> _additionalCharges = [];
   List<TextEditingController> _additionalChargeControllers = [];
@@ -99,12 +104,13 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
       _roomChargesController.text = bill.roomCharges.toString();
       _electricChargesController.text = bill.electricCharges.toString();
       final reading = _getReadingForSelection(roomId: _selectedRoomId, tenantId: _selectedTenantId, readingId: bill.readingId);
-      final impliedRate = _calculateElectricityRate(bill.electricCharges, reading);
-      _electricityRateController.text = impliedRate.toString();
+      // Older bills don't know their rate: worked out from their charges.
+      final rate = bill.electricityRate ?? _calculateElectricityRate(bill.electricCharges, reading) ?? widget.defaultRate;
+      _electricityRateController.text = rate.toString();
       _receiptUrl = bill.receiptUrl;
       _paymentUrl = bill.paymentUrl;
     } else {
-      _electricityRateController.text = '17';
+      _electricityRateController.text = widget.defaultRate.toString();
       _selectedRoomId = widget.selectedRoomId;
       _selectedTenantId = widget.selectedTenantId;
       final reading = _getLatestReading(_selectedRoomId, _selectedTenantId);
@@ -127,6 +133,7 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
     _selectedReadingId,
     _roomChargesController.text,
     _electricChargesController.text,
+    _electricityRateController.text.trim(),
     _chargeValues,
     _receiptUrl,
     _paymentUrl,
@@ -186,14 +193,10 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
     return derivedConsumption > 0 ? derivedConsumption : 0;
   }
 
-  int _calculateElectricityRate(int electricCharges, Reading? reading) {
+  /// The rate [electricCharges] imply for [reading]'s consumption, rounded; `null` when there is nothing to go by.
+  int? _calculateElectricityRate(int electricCharges, Reading? reading) {
     final consumption = _getConsumption(reading);
-
-    if (electricCharges > 0 && consumption > 0) {
-      return (electricCharges / consumption).round();
-    }
-
-    return 17;
+    return electricCharges > 0 && consumption > 0 ? (electricCharges / consumption).round() : null;
   }
 
   void _updateCharges() {
@@ -211,13 +214,17 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
 
     final room = widget.rooms.firstWhere((r) => r.id == _selectedRoomId, orElse: () => Room(id: 0, name: '', rent: 0));
 
-    final roomCharges = room.rent.toInt();
-    final electricConsumption = reading?.consumption ?? 0;
-    final electricityRate = int.tryParse(_electricityRateController.text) ?? 17;
-    final electricCharges = electricConsumption * electricityRate;
+    _roomChargesController.text = room.rent.toInt().toString();
+    _updateElectricCharges();
+  }
 
-    _roomChargesController.text = roomCharges.toString();
-    _electricChargesController.text = electricCharges.toString();
+  /// Electric charges = the selected reading's consumption × the rate. A rate change only recomputes these: the
+  /// bill keeps its reading (an edited bill must not jump to the tenant's latest reading).
+  void _updateElectricCharges() {
+    final reading = _getReadingForSelection(roomId: _selectedRoomId, tenantId: _selectedTenantId, readingId: _selectedReadingId);
+    // An invalid rate shows ₱0 until fixed (the field says why; the bill can't be saved meanwhile).
+    final electricityRate = int.tryParse(_electricityRateController.text.trim()) ?? 0;
+    _electricChargesController.text = ((reading?.consumption ?? 0) * electricityRate).toString();
   }
 
   static const _noReading = 'This tenant has no reading in this room yet: add one under Electric Readings first.';
@@ -245,6 +252,7 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
       readingId: readingId,
       roomCharges: int.tryParse(_roomChargesController.text) ?? 0,
       electricCharges: int.tryParse(_electricChargesController.text) ?? 0,
+      electricityRate: int.parse(_electricityRateController.text.trim()),
       additionalCharges: additionalCharges,
       receiptUrl: _receiptUrl,
     );
@@ -539,12 +547,8 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
             semanticsId: 'bill-rate',
             keyboardType: const TextInputType.numberWithOptions(signed: false),
             prefixIcon: _peso(),
-            validator: (value) {
-              final rate = int.tryParse(value ?? '') ?? 0;
-              if (rate < 0) return 'Enter a valid number';
-              return null;
-            },
-            onChanged: (_) => setState(_updateCharges),
+            validator: validateElectricityRate,
+            onChanged: (_) => setState(_updateElectricCharges),
             onFieldSubmitted: (_) => _submit(),
           ),
         ),
