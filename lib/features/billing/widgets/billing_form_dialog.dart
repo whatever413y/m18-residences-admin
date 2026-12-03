@@ -84,11 +84,8 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
     super.initState();
     final bill = widget.bill;
 
-    if (bill != null && bill.additionalCharges.isNotEmpty) {
-      _additionalCharges = bill.additionalCharges.map((e) => AdditionalChargeInput(amount: e.amount, description: e.description)).toList();
-    } else {
-      _additionalCharges = [AdditionalChargeInput()];
-    }
+    // No charge rows until "Add Additional Charge" is pressed (or the bill already has charges).
+    _additionalCharges = (bill?.additionalCharges ?? []).map((e) => AdditionalChargeInput(amount: e.amount, description: e.description)).toList();
 
     _additionalChargeControllers = _additionalCharges.map((e) => TextEditingController(text: e.amount.toString())).toList();
 
@@ -408,13 +405,11 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
                 validator: (value) => _validateDescription(index, value),
                 onFieldSubmitted: (_) => _submit(),
               );
-              final remove = _additionalCharges.length > 1
-                  ? IconButton(
-                      tooltip: 'Remove charge',
-                      icon: Icon(Icons.remove_circle_outline, color: Theme.of(context).colorScheme.error),
-                      onPressed: () => _removeCharge(index),
-                    )
-                  : null;
+              final remove = IconButton(
+                tooltip: 'Remove charge',
+                icon: Icon(Icons.remove_circle_outline, color: Theme.of(context).colorScheme.error),
+                onPressed: () => _removeCharge(index),
+              );
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 16),
@@ -425,10 +420,11 @@ class _BillingFormDialogState extends State<BillingFormDialog> with DirtyTrackin
                           Expanded(flex: 3, child: amount),
                           const SizedBox(width: 16),
                           Expanded(flex: 6, child: description),
-                          if (remove != null) ...[const SizedBox(width: 8), remove],
+                          const SizedBox(width: 8),
+                          remove,
                         ],
                       )
-                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [amount, const SizedBox(height: 12), description, ?remove]),
+                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [amount, const SizedBox(height: 12), description, remove]),
               );
             }),
             Align(
