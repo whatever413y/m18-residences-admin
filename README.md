@@ -58,8 +58,9 @@ click always opens the details), while the details and other dialogs (`showSelec
    `--dart-define-from-file=.env`; without it the app stops at startup with a clear error. Locally the API runs
    on `http://localhost:50000/api` (see `m18-residences-server`), which only allows this app on port 50001.
    `TURNSTILE_SITE_KEY` (also in `.env`) is the login page's Cloudflare Turnstile widget; locally Cloudflare's
-   always-pass test key `1x00000000000000000000AA` (the local API has the matching test secret). Missing, the app
-   stops at startup with a clear error.
+   always-pass test key `1x00000000000000000000AA` (the local API has the matching test secret). `off` hides the
+   widget and logs in without a token (the API needs `TURNSTILE_SECRET=off` too). Missing, the app stops at startup
+   with a clear error.
 2. **Shared package:** models, the API client and common widgets come from `m18_residences_shared`
    ([shared-packages](https://github.com/whatever413y/shared-packages), pinned by tag in `pubspec.yaml`). To work
    against a local checkout next to this repo, add a gitignored `pubspec_overrides.yaml`:

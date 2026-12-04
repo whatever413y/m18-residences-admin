@@ -52,7 +52,7 @@ class LoginPageState extends State<LoginPage> {
   }
 
   void _onVerified() {
-    if (_submitWhenVerified && _turnstile.token != null) {
+    if (_submitWhenVerified && _turnstile.ready) {
       setState(() => _submitWhenVerified = false);
       _submitLogin();
     }
@@ -65,11 +65,12 @@ class LoginPageState extends State<LoginPage> {
     });
 
     if (_formKey.currentState?.validate() ?? false) {
-      final token = _turnstile.token;
-      if (token == null) {
+      if (!_turnstile.ready) {
         setState(() => _submitWhenVerified = true);
         return;
       }
+      // No token when the captcha is switched off (`TURNSTILE_SITE_KEY=off`).
+      final token = _turnstile.token;
       final username = _usernameController.text.trim();
       final password = _passwordController.text.trim();
       context.read<AuthBloc>().add(LoginWithAccountId(username: username, password: password, turnstileToken: token));
@@ -152,8 +153,7 @@ class LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 16),
                   _buildPasswordField(),
                   const SizedBox(height: 16),
-                  TurnstileField(controller: _turnstile, action: 'admin-login'),
-                  const SizedBox(height: 16),
+                  if (_turnstile.enabled) ...[TurnstileField(controller: _turnstile, action: 'admin-login'), const SizedBox(height: 16)],
                   _buildLoginButton(),
                 ],
               ),
